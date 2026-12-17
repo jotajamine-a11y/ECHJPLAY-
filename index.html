@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ECJ Play - Amplificador Virtual</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+body{background:#000;color:#fff;padding:14px;padding-bottom:200px}
+.top{display:flex;justify-content:space-between;align-items:center}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-icon{width:50px;height:50px;background:#111;border:2px solid #333;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:0 0 15px #222}
+.logo h1{font-size:26px;line-height:1}
+.logo span{font-size:11px;color:#888;font-weight:normal;letter-spacing:1px}
+.power{width:44px;height:44px;border-radius:50%;background:#00aaff;border:none;color:#fff;font-size:20px;box-shadow:0 0 15px #00aaff}
+.power.off{background:#333;box-shadow:none}
+.card{background:#0a0a0a;border:1px solid #1a1a1a;border-radius:14px;padding:12px;margin-top:12px}
+.card h3{font-size:13px;color:#aaa;margin-bottom:10px;letter-spacing:1px}
+.tabs{display:flex;gap:6px;overflow-x:auto}
+.tabs button{background:#111;border:none;color:#aaa;padding:10px 16px;border-radius:20px;white-space:nowrap;font-weight:bold}
+.tabs button.active{background:#00aaff;color:#fff}
+.eq-box{background:#001a33;border:1px solid #003366;border-radius:10px;height:150px;position:relative;overflow:hidden}
+#canvas{width:100%;height:100%}
+.vu{display:flex;gap:4px;align-items:flex-end;height:35px;margin-top:8px}
+.vu div{flex:1;background:#00ff88;height:10%;border-radius:2px}
+.eq12{display:flex;justify-content:space-between;gap:2px;overflow-x:auto;padding:5px 0}
+.eq12 div{text-align:center;font-size:10px;color:#aaa;min-width:30px}
+.eq12 input{writing-mode:vertical-lr;direction:rtl;height:110px;accent-color:#00aaff;width:28px}
+.knobs{display:flex;justify-content:space-between;gap:8px}
+.knob-box{flex:1;text-align:center;background:#111;border-radius:10px;padding:10px 4px}
+.knob-box input{width:100%;accent-color:#00aaff;margin-top:8px}
+.toggles{display:flex;gap:8px}
+.tgl{flex:1;background:#111;border-radius:10px;padding:10px;text-align:center}
+.tgl small{font-size:11px;color:#aaa}
+.switch{width:100%;height:30px;border:none;border-radius:20px;background:#333;color:#fff;margin-top:6px;font-weight:bold}
+.switch.on{background:#00aaff}
+.btn-add{background:#fff;color:#000;border:none;padding:15px;width:100%;border-radius:14px;font-weight:bold;font-size:16px;margin-top:12px}
+.song{background:#111;padding:12px;border-radius:10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.song.active{border:2px solid #00aaff}
+.player{position:fixed;bottom:0;left:0;right:0;background:#050505;padding:12px 12px 18px;text-align:center;border-top:2px solid #222;z-index:99}
+.controls button{background:#1a1a1a;border:1px solid #333;color:#fff;width:52px;height:52px;border-radius:50%;font-size:19px;margin:0 5px}
+.controls button.big{width:68px;height:68px;background:#fff;color:#000;font-size:28px;border:none}
+input.seek{width:100%;accent-color:#00aaff;margin:8px 0}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="logo"><div class="logo-icon">▶</div><h1>ECJ PLAY<span><br>AMPLIFICADOR VIRTUAL</span></h1></div>
+  <button class="power" id="powerBtn" onclick="togglePower()">⏻</button>
+</div>
+
+<div class="card">
+  <h3>🎛️ PRESET - DOLBY ATMOS STYLE</h3>
+  <div class="tabs" id="tabs">
+    <button class="active" onclick="setPreset('music',this)">Music</button>
+    <button onclick="setPreset('movie',this)">Movie</button>
+    <button onclick="setPreset('game',this)">Game</button>
+    <button onclick="setPreset('voice',this)">Voice</button>
+    <button onclick="setPreset('custom',this)">Custom</button>
+  </div>
+  <div class="eq-box"><canvas id="canvas"></canvas></div>
+  <div class="vu" id="vu"><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>
+  <div style="display:flex;justify-content:space-between;font-size:11px;color:#888;margin-top:4px"><span>INTELLIGENT EQUALIZER - 12 BANDAS</span><span id="eqStatus" style="color:#00aaff">OPEN • ON</span></div>
+</div>
+
+<div class="card">
+  <h3>🔊 AMPLIFICADOR - PRE-AMP & POWER</h3>
+  <div class="knobs">
+    <div class="knob-box"><b>GAIN</b><br><small>Força</small><input type="range" min="0" max="20" value="8" oninput="setGainInput(this.value)"><div id="gainVal">+8 dB</div></div>
+    <div class="knob-box"><b>BASS BOOST</b><br><small>Grave Extra</small><input type="range" min="0" max="15" value="5" oninput="setBassBoost(this.value)"><div id="bassVal">+5 dB</div></div>
+    <div class="knob-box"><b>MASTER</b><br><small>Volume Final</small><input type="range" min="0" max="100" value="80" oninput="setMaster(this.value)"><div id="masterVal">80%</div></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>🎚️ EQUALIZADOR - 12 BANDAS PROFISSIONAL</h3>
+  <div class="eq12" id="eqSliders"></div>
+  <div style="display:flex;gap:8px;margin-top:8px">
+    <button onclick="resetEQ()" style="flex:1;background:#111;border:none;color:#fff;padding:10px;border-radius:8px">🔄 Reset Flat</button>
+    <button onclick="applyPresetUI('music')" style="flex:1;background:#00aaff;border:none;color:#fff;padding:10px;border-radius:8px">🎵 Auto Music</button>
+  </div>
+</div>
+
+<div class="card">
+  <h3>✨ EFEITOS</h3>
+  <div class="toggles">
+    <div class="tgl"><small>Surround<br>Virtualizer</small><button class="switch on" onclick="toggleSwitch(this)">ON</button></div>
+    <div class="tgl"><small>Dialogue<br>Enhancer</small><button class="switch on" onclick="toggleSwitch(this)">ON</button></div>
+    <div class="tgl"><small>Volume<br>Leveler</small><button class="switch" onclick="toggleSwitch(this)">OFF</button></div>
+  </div>
+  <div class="toggles" style="margin-top:8px">
+    <div class="tgl"><small>Reverb</small><button class="switch" onclick="toggleSwitch(this)">OFF</button></div>
+    <div class="tgl"><small>Compressor<br>Limiter</small><button class="switch on" onclick="toggleSwitch(this)">ON</button></div>
+    <div class="tgl"><small>Balanço L/R</small><input type="range" min="-100" max="100" value="0" style="width:100%;accent-color:#00aaff;margin-top:10px"></div>
+  </div>
+</div>
+
+<input type="file" id="fileInput" accept="audio/*" multiple hidden>
+<button class="btn-add" onclick="document.getElementById('fileInput').click()">+ ADICIONAR MÚSICAS</button>
+<div id="list" style="margin-top:10px"><p style="text-align:center;color:#888;padding:20px">Nenhuma música ainda.<br>Carrega as tuas músicas.</p></div>
+
+<div class="player">
+  <div id="nowPlaying" style="font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">ECJ Play - Escolhe uma música</div>
+  <input type="range" class="seek" id="seek" value="0" min="0" max="100">
+  <div style="display:flex;justify-content:space-between;font-size:11px;color:#888"><span id="cur">0:00</span><span id="dur">0:00</span></div>
+  <div style="display:flex;align-items:center;gap:8px"><span>🔈</span><input type="range" min="0" max="100" value="80" style="flex:1;accent-color:#00aaff" oninput="setMaster(this.value)"><span>🔊</span></div>
+  <div class="controls" style="margin-top:8px">
+    <button onclick="prev()">⏮</button>
+    <button class="big" id="playBtn" onclick="togglePlay()">▶</button>
+    <button onclick="stopMusic()">⏹</button>
+    <button onclick="next()">⏭</button>
+  </div>
+</div>
+
+<audio id="audio" crossorigin="anonymous"></audio>
+<script>
+let songs=[],current=0,ctx,filters=[],analyser,source,gainNode,masterGain,compressor,enabled=true,bassFilter;
+const audio=document.getElementById('audio');
+const canvas=document.getElementById('canvas');
+const cctx=canvas.getContext('2d');
+const freqs=[32,63,125,250,500,1000,2000,4000,6000,8000,12000,16000];
+const labels=['32Hz','63Hz','125Hz','250Hz','500Hz','1kHz','2kHz','4kHz','6kHz','8kHz','12kHz','16kHz'];
+const defaultVals=[5,4,3,2,0,0,1,3,4,5,6,6];
+const presets={music:[5,4,3,2,0,0,1,3,4,5,6,6],movie:[6,5,4,2,0,0,1,2,3,4,5,5],game:[4,3,2,1,0,1,2,4,5,5,4,3],voice:[-4,-2,0,2,3,4,5,4,2,0,-2,-4],custom:[0,0,0,0,0,0,0,0,0,0,0,0]};
+// Cria os 12 sliders automaticamente
+let eqDiv=document.getElementById('eqSliders');
+freqs.forEach((f,i)=>{
+  let d=document.createElement('div');
+  d.innerHTML=labels[i]+'<br><input type="range" min="-12" max="12" value="'+defaultVals[i]+'" id="eq-'+i+'" oninput="setGain('+i+',this.value)"><br><span id="eqv-'+i+'">'+(defaultVals[i]>0?'+':'')+defaultVals[i]+'</span>';
+  eqDiv.appendChild(d);
+});
+function initAudio(){
+  if(ctx) return;
+  ctx=new (window.AudioContext||window.webkitAudioContext)();
+  source=ctx.createMediaElementSource(audio);
+  gainNode=ctx.createGain(); gainNode.gain.value=1.8;
+  bassFilter=ctx.createBiquadFilter(); bassFilter.type='lowshelf'; bassFilter.frequency.value=120; bassFilter.gain.value=5;
+  freqs.forEach((f,i)=>{let fl=ctx.createBiquadFilter(); fl.type='peaking'; fl.frequency.value=f; fl.Q.value=1; fl.gain.value=defaultVals[i]; filters.push(fl);});
+  compressor=ctx.createDynamicsCompressor(); compressor.threshold.value=-12;
+  masterGain=ctx.createGain(); masterGain.gain.value=0.8;
+  analyser=ctx.createAnalyser(); analyser.fftSize=256;
+  let last=source; last.connect(gainNode); last=gainNode; last.connect(bassFilter); last=bassFilter;
+  filters.forEach(fl=>{last.connect(fl); last=fl;});
+  last.connect(compressor); last=compressor; last.connect(masterGain); last=masterGain; last.connect(analyser); analyser.connect(ctx.destination);
+  draw(); vuMeter();
+}
+function draw(){ requestAnimationFrame(draw); if(!analyser) return; canvas.width=canvas.offsetWidth; canvas.height=canvas.offsetHeight; let data=new Uint8Array(analyser.frequencyBinCount); analyser.getByteFrequencyData(data); cctx.clearRect(0,0,canvas.width,canvas.height); cctx.fillStyle='#00ccff'; let w=canvas.width/data.length*2; for(let i=0;i<data.length;i++){let h=data[i]/255*canvas.height; cctx.fillRect(i*w,canvas.height-h,w-1,h);} }
+function vuMeter(){ setInterval(()=>{ if(!analyser) return; let d=new Uint8Array(analyser.frequencyBinCount); analyser.getByteFrequencyData(d); let bars=document.querySelectorAll('#vu div'); bars.forEach((b,i)=>{ let v=d[i*3]||10; b.style.height=(10+v/2.5)+'%'; b.style.background=v>180?'#ff4444':v>120?'#ffcc00':'#00ff88'; }); },100); }
+function setGain(i,v){ if(filters[i]) filters[i].gain.value=parseFloat(v); let lbl=document.getElementById('eqv-'+i); if(lbl) lbl.textContent=(v>0?'+':'')+v; }
+function setGainInput(v){ if(gainNode) gainNode.gain.value=1+v/10; document.getElementById('gainVal').textContent='+'+v+' dB'; }
+function setBassBoost(v){ if(bassFilter) bassFilter.gain.value=parseFloat(v); document.getElementById('bassVal').textContent='+'+v+' dB'; }
+function setMaster(v){ if(masterGain) masterGain.gain.value=v/100; document.getElementById('masterVal').textContent=v+'%'; }
+function setPreset(name,btn){ document.querySelectorAll('#tabs button').forEach(b=>b.classList.remove('active')); if(btn) btn.classList.add('active'); applyPresetUI(name); }
+function applyPresetUI(name){ let p=presets[name]; p.forEach((v,i)=>{ setGain(i,v); let s=document.getElementById('eq-'+i); if(s) s.value=v; }); }
+function resetEQ(){ applyPresetUI('custom'); }
+function toggleSwitch(el){ el.classList.toggle('on'); el.textContent=el.classList.contains('on')?'ON':'OFF'; }
+function togglePower(){ enabled=!enabled; let b=document.getElementById('powerBtn'); b.classList.toggle('off',!enabled); document.getElementById('eqStatus').textContent=enabled?'OPEN • ON':'CLOSED • OFF'; if(ctx){ enabled?ctx.resume():ctx.suspend(); } }
+document.getElementById('fileInput').addEventListener('change',e=>{ initAudio(); ctx.resume(); for(let f of e.target.files) songs.push({name:f.name.replace('.mp3',''),url:URL.createObjectURL(f)}); render(); if(songs.length>0) playSong(0); });
+function render(){ let l=document.getElementById('list'); l.innerHTML=''; songs.forEach((s,i)=>{ let d=document.createElement('div'); d.className='song'+(i===current?' active':''); d.innerHTML=`<div><b>${s.name}</b><br><small>Música ${i+1} • ECJ Play</small></div><span>▶</span>`; d.onclick=()=>playSong(i); l.appendChild(d); }); }
+function playSong(i){ initAudio(); ctx.resume(); current=i; audio.src=songs[i].url; audio.play(); document.getElementById('playBtn').textContent='⏸'; document.getElementById('nowPlaying').textContent=songs[i].name; render(); }
+function togglePlay(){ if(!songs.length) return; initAudio(); ctx.resume(); if(audio.paused){audio.play(); document.getElementById('playBtn').textContent='⏸';} else {audio.pause(); document.getElementById('playBtn').textContent='▶';} }
+function stopMusic(){ audio.pause(); audio.currentTime=0; document.getElementById('playBtn').textContent='▶'; }
+function next(){ if(songs.length) playSong((current+1)%songs.length); }
+function prev(){ if(songs.length) playSong((current-1+songs.length)%songs.length); }
+function fmt(t){ let m=Math.floor(t/60); let s=Math.floor(t%60); return m+":"+(s<10?'0'+s:s); }
+audio.addEventListener('timeupdate',()=>{ if(audio.duration){ document.getElementById('seek').value=(audio.currentTime/audio.duration)*100; document.getElementById('cur').textContent=fmt(audio.currentTime); document.getElementById('dur').textContent=fmt(audio.duration);} });
+document.getElementById('seek').addEventListener('input',e=>{ if(audio.duration) audio.currentTime=(e.target.value/100)*audio.duration; });
+audio.addEventListener('ended',()=>next());
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js'); }
+</script>
+</body>
+</html>
